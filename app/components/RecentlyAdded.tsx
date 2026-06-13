@@ -7,34 +7,29 @@ import { authOptions } from "../utils/auth";
 const FALLBACK_IMAGE = "https://via.placeholder.com/500x750/1a1a2e/eee?text=No+Poster";
 
 async function getData(userId: string) {
-  try {
-    const data = await prisma.movie.findMany({
-      select: {
-        id: true,
-        overview: true,
-        title: true,
-        WatchLists: {
-          where: {
-            userId: userId,
-          },
+  const data = await prisma.movie.findMany({
+    select: {
+      id: true,
+      overview: true,
+      title: true,
+      WatchLists: {
+        where: {
+          userId: userId,
         },
-        videoSource: true,
-        imageString: true,
-        youtubeString: true,
-        age: true,
-        release: true,
-        duration: true,
       },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+      videoSource: true,
+      imageString: true,
+      youtubeString: true,
+      age: true,
+      release: true,
+      duration: true,
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
 
-    return data;
-  } catch (error) {
-    console.error("Error fetching recently added:", error);
-    return [];
-  }
+  return data;
 }
 
 export default async function RecentlyAdded() {
@@ -43,7 +38,7 @@ export default async function RecentlyAdded() {
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 mt-8 gap-6">
-      {data.map((movie: any) => {
+      {data.map((movie) => {
         const posterUrl = movie.imageString || FALLBACK_IMAGE;
         return (
           <div key={movie.id} className="relative h-48">

@@ -4,12 +4,37 @@ import { NextResponse } from "next/server";
 
 export const dynamic = 'force-dynamic';
 
+async function createIndexIfNotExists(sql: string, indexName: string): Promise<string | null> {
+    try {
+        await prisma.$executeRawUnsafe(sql);
+        return null;
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes('already exists')) {
+            return null;
+        }
+        console.error(`Failed to create index ${indexName}:`, message);
+        return `Index ${indexName}: ${message}`;
+    }
+}
+
+async function addConstraintIfNotExists(sql: string, constraintName: string): Promise<string | null> {
+    try {
+        await prisma.$executeRawUnsafe(sql);
+        return null;
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes('already exists')) {
+            return null;
+        }
+        console.error(`Failed to add constraint ${constraintName}:`, message);
+        return `Constraint ${constraintName}: ${message}`;
+    }
+}
+
 export async function GET() {
     try {
         console.log("Starting DB Setup...");
-
-        // Enable vector extension if needed (optional)
-        // await prisma.$executeRawUnsafe(`CREATE EXTENSION IF NOT EXISTS vector;`);
 
         // Create Tables
         await prisma.$executeRawUnsafe(`
@@ -86,45 +111,32 @@ export async function GET() {
       );
     `);
 
-        // Create Indexes (Wrap in Try-Catch to avoid failure if exists)
-        try { await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX "Account_provider_providerAccountId_key" ON "Account"("provider", "providerAccountId");`); } catch (e) { }
-        try { await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX "Session_sessionToken_key" ON "Session"("sessionToken");`); } catch (e) { }
-        try { await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX "User_email_key" ON "User"("email");`); } catch (e) { }
-        try { await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX "VerificationToken_token_key" ON "VerificationToken"("token");`); } catch (e) { }
-        try { await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX "VerificationToken_identifier_token_key" ON "VerificationToken"("identifier", "token");`); } catch (e) { }
+        // Create Indexes
+        const indexErrors = (await Promise.all([
+            createIndexIfNotExists(`CREATE UNIQUE INDEX "Account_provider_providerAccountId_key" ON "Account"("provider", "providerAccountId");`, "Account_provider_providerAccountId_key"),
+            createIndexIfNotExists(`CREATE UNIQUE INDEX "Session_sessionToken_key" ON "Session"("sessionToken");`, "Session_sessionToken_key"),
+            createIndexIfNotExists(`CREATE UNIQUE INDEX "User_email_key" ON "User"("email");`, "User_email_key"),
+            createIndexIfNotExists(`CREATE UNIQUE INDEX "VerificationToken_token_key" ON "VerificationToken"("token");`, "VerificationToken_token_key"),
+            createIndexIfNotExists(`CREATE UNIQUE INDEX "VerificationToken_identifier_token_key" ON "VerificationToken"("identifier", "token");`, "VerificationToken_identifier_token_key"),
+        ])).filter(Boolean);
 
-        // Add Foreign Keys (Separate try-catch blocks needed properly, or raw SQL that checks constraint validity)
-        // Simplify: Assume standard creation. If fails, it might be due to existing constraint.
+        // Add Foreign Keys
+        const constraintErrors = (await Promise.all([
+            addConstraintIfNotExists(`ALTER TABLE "Account" ADD CONSTRAINT "Account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;`, "Account_userId_fkey"),
+            addConstraintIfNotExists(`ALTER TABLE "Session" ADD CONSTRAINT "Session_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;`, "Session_userId_fkey"),
+            addConstraintIfNotExists(`ALTER TABLE "WatchList" ADD CONSTRAINT "WatchList_movieId_fkey" FOREIGN KEY ("movieId") REFERENCES "Movie"("id") ON DELETE SET NULL ON UPDATE CASCADE;`, "WatchList_movieId_fkey"),
+        ])).filter(Boolean);
 
-        // Using DO block for idempotent constraints in Postgres
-        /*
-        await prisma.$executeRawUnsafe(`
-          DO $$ BEGIN
-            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'Account_userId_fkey') THEN
-              ALTER TABLE "Account" ADD CONSTRAINT "Account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-            END IF;
-          END $$;
-        `);
-        */
-        // Since we are running raw, let's keep it simple. If valid table structure, these constraints are key.
-        // If table existed before, this might fail.
+        const warnings = [...indexErrors, ...constraintErrors];
 
-        try {
-            await prisma.$executeRawUnsafe(`ALTER TABLE "Account" ADD CONSTRAINT "Account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;`);
-        } catch (e) { console.log("Constraint Account_userId_fkey might already exist"); }
-
-        try {
-            await prisma.$executeRawUnsafe(`ALTER TABLE "Session" ADD CONSTRAINT "Session_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;`);
-        } catch (e) { console.log("Constraint Session_userId_fkey might already exist"); }
-
-        try {
-            await prisma.$executeRawUnsafe(`ALTER TABLE "WatchList" ADD CONSTRAINT "WatchList_movieId_fkey" FOREIGN KEY ("movieId") REFERENCES "Movie"("id") ON DELETE SET NULL ON UPDATE CASCADE;`);
-        } catch (e) { console.log("Constraint WatchList_movieId_fkey might already exist"); }
-
-
-        return NextResponse.json({ success: true, message: "Database tables setup completed!" });
-    } catch (error: any) {
+        return NextResponse.json({
+            success: true,
+            message: "Database tables setup completed!",
+            ...(warnings.length > 0 && { warnings }),
+        });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         console.error("Setup DB Error:", error);
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        return NextResponse.json({ success: false, error: message }, { status: 500 });
     }
 }

@@ -55,6 +55,8 @@ export async function GET() {
         await prisma.movie.deleteMany({});
 
         let count = 0;
+        const failures: { title: string; error: string }[] = [];
+
         for (const movie of POPULAR_MOVIES) {
             try {
                 await prisma.movie.create({
@@ -65,21 +67,25 @@ export async function GET() {
                     }
                 });
                 count++;
-            } catch (e: any) {
-                console.error(`Failed to insert ${movie.title}:`, e.message);
+            } catch (e: unknown) {
+                const message = e instanceof Error ? e.message : String(e);
+                console.error(`Failed to insert ${movie.title}:`, message);
+                failures.push({ title: movie.title, error: message });
             }
         }
 
         return NextResponse.json({
-            success: true,
-            message: `Seeded ${count} popular movies with poster images!`,
+            success: failures.length === 0,
+            message: `Seeded ${count}/${POPULAR_MOVIES.length} popular movies with poster images.`,
             count: count,
+            ...(failures.length > 0 && { failures }),
             imageBase: IMG_BASE,
             sample: POPULAR_MOVIES.slice(0, 5).map(m => ({ id: m.id, title: m.title, image: m.imageString }))
         });
 
-    } catch (error: any) {
-        console.error('❌ Seed error:', error);
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error('Seed error:', error);
+        return NextResponse.json({ success: false, error: message }, { status: 500 });
     }
 }

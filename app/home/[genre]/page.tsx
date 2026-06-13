@@ -83,7 +83,7 @@ async function getData(category: string, userId: string) {
       return data;
     }
     default: {
-      throw new Error();
+      throw new Error(`Unknown genre category: "${category}"`);
     }
   }
 }

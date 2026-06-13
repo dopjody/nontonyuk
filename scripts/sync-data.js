@@ -14,17 +14,18 @@ const MOVIES_FILE = path.join(__dirname, '..', '..', 'moviebox-api', 'data', 'mo
 const SERIES_FILE = path.join(__dirname, '..', '..', 'moviebox-api', 'data', 'series.json');
 
 async function syncData() {
-    console.log('🔄 Starting sync to Supabase...');
+    console.log('Starting sync to Supabase...');
 
     try {
         // 1. Read data
-        console.log('📖 Reading local data files...');
+        console.log('Reading local data files...');
         if (!fs.existsSync(MOVIES_FILE)) throw new Error('Movies file not found!');
+        if (!fs.existsSync(SERIES_FILE)) throw new Error('Series file not found!');
 
         const movies = JSON.parse(fs.readFileSync(MOVIES_FILE, 'utf-8'));
         const series = JSON.parse(fs.readFileSync(SERIES_FILE, 'utf-8'));
 
-        console.log(`✅ Loaded ${movies.length} movies and ${series.length} series`);
+        console.log(`Loaded ${movies.length} movies and ${series.length} series`);
 
         // 2. Transform data for Supabase
         // Schema: id, title, description, type, release_date, cover, genre, rating
@@ -45,9 +46,11 @@ async function syncData() {
         const allData = [...moviesData, ...seriesData];
 
         // 3. Insert into Supabase in chunks
-        console.log('🚀 Uploading to Supabase (this may take a while)...');
+        console.log('Uploading to Supabase (this may take a while)...');
 
         const CHUNK_SIZE = 100;
+        let failedChunks = 0;
+
         for (let i = 0; i < allData.length; i += CHUNK_SIZE) {
             const chunk = allData.slice(i, i + CHUNK_SIZE);
 
@@ -56,22 +59,27 @@ async function syncData() {
                 .upsert(chunk, { onConflict: 'id' });
 
             if (error) {
-                console.error(`❌ Error uploading chunk ${i}:`, error.message);
-                // If error is "relation 'content' does not exist", we need to create the table
+                console.error(`Error uploading chunk ${i}:`, error.message);
+                failedChunks++;
                 if (error.message.includes('relation "content" does not exist')) {
-                    console.error('⚠️ Table "content" does not exist! Please run the SQL initialization script.');
-                    // Break to avoid spamming errors
-                    return;
+                    console.error('Table "content" does not exist! Please run the SQL initialization script.');
+                    process.exit(1);
                 }
             } else {
-                console.log(`   ✅ Uploaded ${i + chunk.length}/${allData.length} items`);
+                console.log(`   Uploaded ${i + chunk.length}/${allData.length} items`);
             }
         }
 
-        console.log('🎉 Sync complete!');
+        if (failedChunks > 0) {
+            console.error(`Sync completed with ${failedChunks} failed chunk(s).`);
+            process.exit(1);
+        }
+
+        console.log('Sync complete!');
 
     } catch (error) {
-        console.error('❌ Sync failed:', error.message);
+        console.error('Sync failed:', error.message);
+        process.exit(1);
     }
 }
 

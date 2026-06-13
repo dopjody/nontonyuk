@@ -21,11 +21,12 @@ export async function GET() {
             env: envStatus,
             message: count === 0 ? "Database is empty!" : "Database has data."
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error("Diagnostics error:", error);
         return NextResponse.json({
             status: "error",
-            message: error.message,
-            stack: error.stack
+            message: message,
         }, { status: 500 });
     }
 }
