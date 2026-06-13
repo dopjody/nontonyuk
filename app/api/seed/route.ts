@@ -1,6 +1,8 @@
 
 import { NextResponse } from 'next/server';
 import prisma from '../../utils/db';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '../../utils/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +51,11 @@ const POPULAR_MOVIES = [
 ];
 
 export async function GET() {
+    const session = await getServerSession(authOptions);
+    if (!session) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     try {
         // Clear and seed database
         await prisma.watchList.deleteMany({});
@@ -65,8 +72,9 @@ export async function GET() {
                     }
                 });
                 count++;
-            } catch (e: any) {
-                console.error(`Failed to insert ${movie.title}:`, e.message);
+            } catch (e: unknown) {
+                const message = e instanceof Error ? e.message : "Unknown error";
+                console.error(`Failed to insert ${movie.title}:`, message);
             }
         }
 
@@ -74,12 +82,11 @@ export async function GET() {
             success: true,
             message: `Seeded ${count} popular movies with poster images!`,
             count: count,
-            imageBase: IMG_BASE,
-            sample: POPULAR_MOVIES.slice(0, 5).map(m => ({ id: m.id, title: m.title, image: m.imageString }))
         });
 
-    } catch (error: any) {
-        console.error('❌ Seed error:', error);
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : "Unknown error";
+        console.error('Seed error:', message);
+        return NextResponse.json({ success: false, error: message }, { status: 500 });
     }
 }
