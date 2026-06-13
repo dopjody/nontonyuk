@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Menu, X, Home, Film, Tv, Heart, Search } from "lucide-react";
 import Link from "next/link";
+import Copyright from "./Copyright";
 
 const menuItems = [
     { icon: Home, label: "Home", href: "/home" },
@@ -70,9 +71,7 @@ export default function HamburgerMenu() {
 
                 {/* Footer */}
                 <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-800">
-                    <p className="text-gray-500 text-xs text-center">
-                        © 2024 yutupremsatu
-                    </p>
+                    <Copyright />
                 </div>
             </div>
         </>
