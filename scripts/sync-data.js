@@ -3,9 +3,14 @@ const { createClient } = require('@supabase/supabase-js');
 const fs = require('fs');
 const path = require('path');
 
-// Configuration
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://jtpzidhagklgwyffzcxo.supabase.co';
-const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp0cHppZGhhZ2tsZ3d5ZmZ6Y3hvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAxMTM0NDIsImV4cCI6MjA4NTY4OTQ0Mn0.eUx0kTIqkleD13roSsEyBwfWi22ULC-S7z5LuFBJ-cI';
+// Configuration - use environment variables
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+if (!SUPABASE_URL || !SUPABASE_KEY) {
+    console.error('❌ Missing required environment variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY');
+    process.exit(1);
+}
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -27,7 +32,6 @@ async function syncData() {
         console.log(`✅ Loaded ${movies.length} movies and ${series.length} series`);
 
         // 2. Transform data for Supabase
-        // Schema: id, title, description, type, release_date, cover, genre, rating
         const transform = (item, type) => ({
             id: item.subjectId,
             title: item.title,
@@ -57,10 +61,8 @@ async function syncData() {
 
             if (error) {
                 console.error(`❌ Error uploading chunk ${i}:`, error.message);
-                // If error is "relation 'content' does not exist", we need to create the table
                 if (error.message.includes('relation "content" does not exist')) {
                     console.error('⚠️ Table "content" does not exist! Please run the SQL initialization script.');
-                    // Break to avoid spamming errors
                     return;
                 }
             } else {

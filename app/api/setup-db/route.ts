@@ -1,17 +1,20 @@
 
 import prisma from "../../utils/db";
 import { NextResponse } from "next/server";
+import { getServerSession } from 'next-auth';
+import { authOptions } from '../../utils/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+    const session = await getServerSession(authOptions);
+    if (!session) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     try {
         console.log("Starting DB Setup...");
 
-        // Enable vector extension if needed (optional)
-        // await prisma.$executeRawUnsafe(`CREATE EXTENSION IF NOT EXISTS vector;`);
-
-        // Create Tables
         await prisma.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS "Account" (
           "id" TEXT NOT NULL,
@@ -86,29 +89,14 @@ export async function GET() {
       );
     `);
 
-        // Create Indexes (Wrap in Try-Catch to avoid failure if exists)
+        // Create Indexes
         try { await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX "Account_provider_providerAccountId_key" ON "Account"("provider", "providerAccountId");`); } catch (e) { }
         try { await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX "Session_sessionToken_key" ON "Session"("sessionToken");`); } catch (e) { }
         try { await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX "User_email_key" ON "User"("email");`); } catch (e) { }
         try { await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX "VerificationToken_token_key" ON "VerificationToken"("token");`); } catch (e) { }
         try { await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX "VerificationToken_identifier_token_key" ON "VerificationToken"("identifier", "token");`); } catch (e) { }
 
-        // Add Foreign Keys (Separate try-catch blocks needed properly, or raw SQL that checks constraint validity)
-        // Simplify: Assume standard creation. If fails, it might be due to existing constraint.
-
-        // Using DO block for idempotent constraints in Postgres
-        /*
-        await prisma.$executeRawUnsafe(`
-          DO $$ BEGIN
-            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'Account_userId_fkey') THEN
-              ALTER TABLE "Account" ADD CONSTRAINT "Account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-            END IF;
-          END $$;
-        `);
-        */
-        // Since we are running raw, let's keep it simple. If valid table structure, these constraints are key.
-        // If table existed before, this might fail.
-
+        // Add Foreign Keys
         try {
             await prisma.$executeRawUnsafe(`ALTER TABLE "Account" ADD CONSTRAINT "Account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;`);
         } catch (e) { console.log("Constraint Account_userId_fkey might already exist"); }
@@ -123,8 +111,9 @@ export async function GET() {
 
 
         return NextResponse.json({ success: true, message: "Database tables setup completed!" });
-    } catch (error: any) {
-        console.error("Setup DB Error:", error);
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : "Unknown error";
+        console.error("Setup DB Error:", message);
+        return NextResponse.json({ success: false, error: message }, { status: 500 });
     }
 }

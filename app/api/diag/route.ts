@@ -1,13 +1,19 @@
 
 import { NextResponse } from 'next/server';
 import prisma from '../../utils/db';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '../../utils/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+    const session = await getServerSession(authOptions);
+    if (!session) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     try {
         const count = await prisma.movie.count();
-        const first = await prisma.movie.findFirst();
 
         const envStatus = {
             DATABASE_URL: !!process.env.DATABASE_URL,
@@ -17,15 +23,14 @@ export async function GET() {
         return NextResponse.json({
             status: "ok",
             movieCount: count,
-            firstMovie: first,
             env: envStatus,
             message: count === 0 ? "Database is empty!" : "Database has data."
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : "Unknown error";
         return NextResponse.json({
             status: "error",
-            message: error.message,
-            stack: error.stack
+            message: message,
         }, { status: 500 });
     }
 }

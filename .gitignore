@@ -36,3 +36,19 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# secrets and credentials
+secret.txt
+*.secret
+db_url*.txt
+direct_url.txt
+url.txt
+
+# debug artifacts
+debug_*.html
+extraction_debug.html
+test_res__*.html
+
+# database files
+*.db
+prisma/dev.db
