@@ -10,17 +10,29 @@ function SearchContent() {
     const query = searchParams.get("q") || "";
     const [results, setResults] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         if (query) {
             setLoading(true);
+            setError(null);
             fetch(`/api/search?q=${query}`)
-                .then((res) => res.json())
+                .then((res) => {
+                    if (!res.ok) {
+                        throw new Error(`Search failed (${res.status})`);
+                    }
+                    return res.json();
+                })
                 .then((data) => {
                     setResults(data);
                     setLoading(false);
                 })
-                .catch(() => setLoading(false));
+                .catch((err) => {
+                    console.error("Search error:", err);
+                    setError(err.message || "Failed to search. Please try again.");
+                    setResults([]);
+                    setLoading(false);
+                });
         }
     }, [query]);
 
@@ -46,7 +58,13 @@ function SearchContent() {
                 </div>
             )}
 
-            {query && !loading && results.length > 0 && (
+            {query && !loading && error && (
+                <div className="text-red-400 text-center py-20">
+                    {error}
+                </div>
+            )}
+
+            {query && !loading && !error && results.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                     {results.map((movie) => (
                         <div key={movie.id} className="relative h-60">
@@ -86,7 +104,7 @@ function SearchContent() {
                 </div>
             )}
 
-            {query && !loading && results.length === 0 && (
+            {query && !loading && !error && results.length === 0 && (
                 <div className="text-gray-400 text-center py-20">
                     No results found for &quot;{query}&quot;
                 </div>

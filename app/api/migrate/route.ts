@@ -13,10 +13,13 @@ export async function GET() {
         // Use local node_modules binary
         const { stdout, stderr } = await execPromise('./node_modules/.bin/prisma db push --accept-data-loss');
         console.log("Migration stdout:", stdout);
-        console.log("Migration stderr:", stderr);
+        if (stderr) {
+            console.warn("Migration stderr:", stderr);
+        }
         return NextResponse.json({ success: true, stdout, stderr });
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         console.error("Migration error:", error);
-        return NextResponse.json({ success: false, error: error.message, stack: error.stack }, { status: 500 });
+        return NextResponse.json({ success: false, error: message }, { status: 500 });
     }
 }

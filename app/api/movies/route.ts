@@ -44,8 +44,9 @@ export async function GET(request: Request) {
         });
 
         return NextResponse.json({ success: true, movies });
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         console.error('Error fetching movies:', error);
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        return NextResponse.json({ success: false, error: message }, { status: 500 });
     }
 }

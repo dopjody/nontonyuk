@@ -37,43 +37,38 @@ export interface VideoSource {
  * Original Scraper Logic from yutupremsatu/netflix
  */
 export async function getMovieBoxVideo(subjectId: string): Promise<VideoSource | null> {
-    console.log(`🎬 Fetching video for ID: ${subjectId} from ${HOST_URL}`);
+    console.log(`Fetching video for ID: ${subjectId} from ${HOST_URL}`);
 
     // Construct detail path
     const detailPath = `/detail?id=${subjectId}&scene&page_from=search_detail&type=%2Fmovie%2Fdetail`;
 
-    try {
-        // Fetch the HTML page
-        const { data: html } = await client.get(detailPath);
+    // Fetch the HTML page
+    const { data: html } = await client.get(detailPath);
 
-        // 1. Try to extract from regex (most stable for these clones)
-        const playUrlMatch = html.match(/"playUrl":"(.*?)"/);
-        const videoUrlMatch = html.match(/"videoUrl":"(.*?)"/);
+    // 1. Try to extract from regex (most stable for these clones)
+    const playUrlMatch = html.match(/"playUrl":"(.*?)"/);
+    const videoUrlMatch = html.match(/"videoUrl":"(.*?)"/);
 
-        let videoUrl = '';
-        if (playUrlMatch) videoUrl = playUrlMatch[1];
-        else if (videoUrlMatch) videoUrl = videoUrlMatch[1];
+    let videoUrl = '';
+    if (playUrlMatch) videoUrl = playUrlMatch[1];
+    else if (videoUrlMatch) videoUrl = videoUrlMatch[1];
 
-        // 2. Clean up URL (decode unicode escapes)
-        if (videoUrl) {
-            try {
-                videoUrl = JSON.parse(`"${videoUrl}"`);
-                return { url: videoUrl, quality: 'Auto', format: videoUrl.includes('.m3u8') ? 'hls' : 'mp4' };
-            } catch (e) {
-                console.error("URL Decode Error:", e);
-            }
+    // 2. Clean up URL (decode unicode escapes)
+    if (videoUrl) {
+        try {
+            videoUrl = JSON.parse(`"${videoUrl}"`);
+            return { url: videoUrl, quality: 'Auto', format: videoUrl.includes('.m3u8') ? 'hls' : 'mp4' };
+        } catch (decodeError) {
+            console.error("URL decode failed, using raw URL:", decodeError);
+            return { url: videoUrl, quality: 'Auto', format: videoUrl.includes('.m3u8') ? 'hls' : 'mp4' };
         }
-
-        // 3. Fallback: Search for any .m3u8 in the body
-        const m3u8Match = html.match(/https?:\/\/[^"'\s]+\.m3u8[^"'\s]*/);
-        if (m3u8Match) {
-            return { url: m3u8Match[0], quality: 'Auto', format: 'hls' };
-        }
-
-        return null;
-
-    } catch (error) {
-        console.error('❌ Error fetching moviebox video:', error);
-        return null;
     }
+
+    // 3. Fallback: Search for any .m3u8 in the body
+    const m3u8Match = html.match(/https?:\/\/[^"'\s]+\.m3u8[^"'\s]*/);
+    if (m3u8Match) {
+        return { url: m3u8Match[0], quality: 'Auto', format: 'hls' };
+    }
+
+    return null;
 }
