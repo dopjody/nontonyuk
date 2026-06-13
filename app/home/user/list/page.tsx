@@ -1,8 +1,7 @@
-import { MovieCard } from "@/app/components/MovieCard";
+import { MovieGridCard } from "@/app/components/MovieGridCard";
 import { authOptions } from "@/app/utils/auth";
 import prisma from "@/app/utils/db";
 import { getServerSession } from "next-auth";
-import Image from "next/image";
 
 async function getData(userId: string) {
   const data = await prisma.watchList.findMany({
@@ -40,44 +39,20 @@ export default async function Watchlist() {
       </h1>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 px-5 sm:px-0 mt-10 gap-6">
         {data.map((movie) => (
-          <div key={movie.Movie?.id} className="relative h-60">
-            <Image
-              src={movie.Movie?.imageString as string}
-              alt="Movie"
-              width={500}
-              height={400}
-              className="rounded-sm absolute w-full h-full object-cover"
-            />
-            <div className="h-60 relative z-10 w-full transform transition duration-500 hover:scale-125 opacity-0 hover:opacity-100">
-              <div className="bg-gradient-to-b from-transparent via-black/50 to-black z-10 w-full h-full rounded-lg flex items-center justify-center">
-                <Image
-                  src={movie.Movie?.imageString as string}
-                  alt="Movie"
-                  width={800}
-                  height={800}
-                  className="absolute w-full h-full -z-10 rounded-lg object-cover"
-                />
-
-                <MovieCard
-                  key={movie.Movie?.id}
-                  age={movie.Movie?.age as number}
-                  movieId={movie.Movie?.id as string}
-                  overview={movie.Movie?.overview as string}
-                  time={movie.Movie?.duration as number}
-                  title={movie.Movie?.title as string}
-                  wachtListId={movie.Movie?.WatchLists[0]?.id as string}
-                  watchList={
-                    (movie.Movie?.WatchLists.length as number) > 0
-                      ? true
-                      : false
-                  }
-                  year={movie.Movie?.release as number}
-                  youtubeUrl={movie.Movie?.youtubeString as string}
-                  videoSource={movie.Movie?.videoSource as string}
-                />
-              </div>
-            </div>
-          </div>
+          <MovieGridCard
+            key={movie.Movie?.id}
+            id={movie.Movie?.id as string}
+            title={movie.Movie?.title as string}
+            overview={movie.Movie?.overview as string}
+            imageString={movie.Movie?.imageString as string}
+            age={movie.Movie?.age as number}
+            duration={movie.Movie?.duration as number}
+            release={movie.Movie?.release as number}
+            youtubeString={movie.Movie?.youtubeString as string}
+            videoSource={movie.Movie?.videoSource as string}
+            watchListId={movie.Movie?.WatchLists[0]?.id as string}
+            isInWatchList={(movie.Movie?.WatchLists.length as number) > 0}
+          />
         ))}
       </div>
     </>
